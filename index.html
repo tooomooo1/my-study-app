@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>獣医病理ノート</title>
+
+    <link rel="apple-touch-icon" href="icon2.png">
+    <link rel="icon" type="image/png" href="icon2.png">
+
+    <style>
+        /* ポップ＆モダンなデザイン設定 */
+        :root {
+            --bg-color: #F0F4F8;
+            --card-bg: #FFFFFF;
+            --primary: #FF6B6B;
+            --secondary: #4ECDC4;
+            --text-main: #2D3436;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
+        body {
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 80px; /* 下部の余白 */
+        }
+        
+        /* カテゴリーボタン（横スクロール） */
+        .category-scroll {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 15px;
+            margin-bottom: 10px;
+            scrollbar-width: none;
+        }
+        .category-scroll::-webkit-scrollbar { display: none; }
+        
+        .tag {
+            background: var(--card-bg);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #888;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            white-space: nowrap;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 2px solid transparent;
+        }
+        .tag.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 10px rgba(255, 107, 107, 0.4);
+        }
+
+        /* 記事カードグリッド */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            height: 220px;
+            transition: transform 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        .card:active { transform: scale(0.98); }
+        
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            line-height: 1.4;
+            color: var(--text-main);
+        }
+        .card-preview {
+            font-size: 0.85rem;
+            color: #636e72;
+            line-height: 1.6;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 5;
+            flex-grow: 1;
+        }
+        .card-footer {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-weight: bold;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="category-scroll" id="category-area">
+        </div>
+
+    <div class="grid-container" id="article-area">
+        <p>データを読み込んでいます...</p>
+    </div>
+
+    <script>
+        // GitHubにアップロードしたJSONファイル名
+        const JSON_FILE = 'data.json'; 
+
+        async function loadData() {
+            try {
+                const response = await fetch(JSON_FILE);
+                if (!response.ok) throw new Error("ファイルが見つかりません");
+                const data = await response.json();
+                
+                renderCategories(data.groups);
+                renderArticles(data.articles, 'all'); 
+                window.appData = data; 
+            } catch (error) {
+                document.getElementById('article-area').innerHTML = `<p>エラー: ${error.message}<br>data.jsonが正しいか確認してください。</p>`;
+            }
+        }
+
+        function renderCategories(groups) {
+            const container = document.getElementById('category-area');
+            container.innerHTML = `<div class="tag active" onclick="filterArticles('all', this)">すべて</div>`;
+            
+            groups.forEach(group => {
+                if (!group.isSystem) {
+                    container.innerHTML += `<div class="tag" onclick="filterArticles('${group.id}', this)">${group.name}</div>`;
+                }
+            });
+        }
+
+        function renderArticles(articles, groupId) {
+            const container = document.getElementById('article-area');
+            container.innerHTML = '';
+
+            const filtered = groupId === 'all' 
+                ? articles 
+                : articles.filter(a => a.groupId === groupId);
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<p>記事がありません</p>';
+                return;
+            }
+
+            filtered.forEach(article => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-title">${article.title}</div>
+                    <div class="card-preview">${article.content}</div>
+                    <div class="card-footer">詳しく見る →</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.filterArticles = function(groupId, element) {
+            document.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+            element.classList.add('active');
+            renderArticles(window.appData.articles, groupId);
+        }
+
+        loadData();
+    </script>
+</body>
+</html>
